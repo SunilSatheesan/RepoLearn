@@ -1,0 +1,33 @@
+name: commit-message-check
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+jobs:
+  commit-message-check:
+    name: commit-message-check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Validate commit subjects
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          pattern='^SWDEV-[0-9]+ - .{1,50}$'
+          fail=0
+          for sha in $(git rev-list "$BASE_SHA".."$HEAD_SHA"); do
+            subject=$(git log -1 --format=%s "$sha")
+            if [[ "$subject" =~ $pattern ]]; then
+              echo "OK:  $subject"
+            else
+              echo "::error::Bad commit $sha: '$subject' (must match: SWDEV-<n> - <title up to 50 chars>)"
+              fail=1
+            fi
+          done
+          exit $fail
